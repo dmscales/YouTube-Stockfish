@@ -1,0 +1,173 @@
+"""Pull publicly listed emails and links out of text and HTML."""
+
+from __future__ import annotations
+
+import html as htmllib
+import re
+import urllib.parse
+
+EMAIL_RE = re.compile(r"(?<![\w.+-])([A-Za-z0-9._%+-]+@[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,24})(?![\w-])")
+URL_RE = re.compile(r"(?:https?://|www\.)[^\s<>\"'()\[\]{}]+", re.I)
+
+# name [at] domain [dot] com, name(at)domain(dot)com, name {at} domain . com
+_BRACKET_AT = re.compile(r"\s*[\[\(\{<]\s*(?:at|@)\s*[\]\)\}>]\s*", re.I)
+_BRACKET_DOT = re.compile(r"\s*[\[\(\{<]\s*(?:dot|\.)\s*[\]\)\}>]\s*", re.I)
+# name at domain dot com (only when it has the full shape, so "look at this" is untouched)
+_PLAIN_OBF = re.compile(
+    r"\b([A-Za-z0-9._%+-]+)\s+(?:at|AT)\s+([A-Za-z0-9-]+(?:\s+(?:dot|DOT)\s+[A-Za-z0-9-]+)*\s+(?:dot|DOT)\s+[A-Za-z]{2,24})\b"
+)
+
+_PLAIN_TLDS = {"com", "net", "org", "io", "co", "uk", "ca", "au", "de", "fr", "es", "it", "nl", "us", "me",
+               "tv", "gg", "ai", "app", "agency", "media", "studio", "info", "biz", "in", "nz", "ie", "eu"}
+_STOPWORDS = {"this", "that", "the", "it", "my", "our", "your", "me", "us", "them", "him", "her", "home",
+              "least", "all", "first", "once", "which", "what", "a", "an", "look", "aim", "best", "last"}
+
+_JUNK_EMAIL_DOMAINS = {
+    "example.com", "example.org", "domain.com", "email.com", "yourdomain.com", "yoursite.com",
+    "sentry.io", "sentry-next.wixpress.com", "wixpress.com", "sentry.wixpress.com",
+}
+_JUNK_EMAIL_LOCALS = {"you", "your", "name", "yourname", "email", "user", "username", "someone"}
+_FILE_TLDS = {"png", "jpg", "jpeg", "gif", "webp", "svg", "css", "js", "ico", "mp4", "avif"}
+
+# Links that never have the creator's email on them (or forbid scraping).
+SKIP_DOMAINS = {
+    "youtube.com", "youtu.be", "google.com", "goo.gl", "instagram.com", "tiktok.com", "twitter.com",
+    "x.com", "facebook.com", "fb.me", "fb.com", "discord.gg", "discord.com", "twitch.tv", "patreon.com",
+    "reddit.com", "pinterest.com", "snapchat.com", "threads.net", "spotify.com", "apple.com",
+    "amazon.com", "amzn.to", "amzn.eu", "linkedin.com", "t.me", "whatsapp.com", "wa.me", "paypal.me",
+    "paypal.com", "ko-fi.com", "buymeacoffee.com", "gofundme.com", "skool.com", "onlyfans.com",
+}
+SOCIAL_LABELS = {
+    "instagram.com": "instagram", "tiktok.com": "tiktok", "twitter.com": "x", "x.com": "x",
+    "facebook.com": "facebook", "linkedin.com": "linkedin", "twitch.tv": "twitch",
+    "patreon.com": "patreon", "discord.gg": "discord", "discord.com": "discord", "threads.net": "threads",
+}
+# Link-in-bio pages: often list a mailto. Fetch just that one page.
+LINK_IN_BIO = {"linktr.ee", "beacons.ai", "stan.store", "hoo.be", "bio.link", "campsite.bio", "carrd.co", "lnk.bio", "koji.to"}
+
+_BUSINESS_HINTS = ("business", "collab", "partner", "sponsor", "booking", "book", "inquir", "enquir",
+                   "contact", "hello", "hi@", "media", "press", "brand", "mgmt", "management", "team", "work")
+_LOW_VALUE_HINTS = ("noreply", "no-reply", "donotreply", "support@", "privacy", "abuse", "webmaster", "postmaster", "dmca", "legal")
+
+
+def deobfuscate(text: str) -> str:
+    text = _BRACKET_AT.sub("@", text)
+    text = _BRACKET_DOT.sub(".", text)
+
+    def plain(m: re.Match) -> str:
+        labels = re.split(r"\s+(?:dot|DOT)\s+", m.group(2))
+        if labels[-1].lower() not in _PLAIN_TLDS or labels[0].lower() in _STOPWORDS or m.group(1).lower() in _STOPWORDS:
+            return m.group(0)  # prose like "look at this dot com", leave alone
+        return f"{m.group(1)}@{'.'.join(labels)}"
+
+    return _PLAIN_OBF.sub(plain, text)
+
+
+def _valid_email(email: str) -> bool:
+    local, _, domain = email.lower().rpartition("@")
+    if not local or not domain:
+        return False
+    if domain in _JUNK_EMAIL_DOMAINS or local in _JUNK_EMAIL_LOCALS:
+        return False
+    if domain.rsplit(".", 1)[-1] in _FILE_TLDS:  # e.g. logo@2x.png
+        return False
+    if re.fullmatch(r"[0-9a-f]{24,}", local):  # tracking hashes
+        return False
+    return len(email) <= 254
+
+
+def find_emails(text: str) -> list[str]:
+    """Emails in plain text, including common obfuscations. Order kept, deduped (case-insensitive)."""
+    if not text:
+        return []
+    text = htmllib.unescape(text)
+    found: list[str] = []
+    seen: set[str] = set()
+    for candidate in EMAIL_RE.findall(text) + EMAIL_RE.findall(deobfuscate(text)):
+        email = candidate.strip(".").lower()
+        if email not in seen and _valid_email(email):
+            seen.add(email)
+            found.append(email)
+    return found
+
+
+def _decode_cfemail(hexstr: str) -> str:
+    try:
+        key = int(hexstr[:2], 16)
+        return "".join(chr(int(hexstr[i : i + 2], 16) ^ key) for i in range(2, len(hexstr), 2))
+    except ValueError:
+        return ""
+
+
+def find_emails_in_html(page: str) -> list[str]:
+    parts = [page]
+    parts += [urllib.parse.unquote(m) for m in re.findall(r"mailto:([^\"'?>\s]+)", page, re.I)]
+    parts += [_decode_cfemail(h) for h in re.findall(r"data-cfemail=[\"']([0-9a-fA-F]+)[\"']", page)]
+    parts.append(re.sub(r"<[^>]+>", " ", page))  # visible text, for obfuscated forms split by tags
+    return find_emails("\n".join(parts))
+
+
+def find_urls(text: str) -> list[str]:
+    out, seen = [], set()
+    for u in URL_RE.findall(text or ""):
+        u = u.rstrip(".,;:!?")
+        if u.lower().startswith("www."):
+            u = "https://" + u
+        if u not in seen:
+            seen.add(u)
+            out.append(u)
+    return out
+
+
+def domain_of(url: str) -> str:
+    host = urllib.parse.urlparse(url).hostname or ""
+    return host.lower().removeprefix("www.").removeprefix("m.")
+
+
+def _matches(host: str, domains: set[str]) -> str | None:
+    for d in domains:
+        if host == d or host.endswith("." + d):
+            return d
+    return None
+
+
+def classify_links(urls: list[str]) -> tuple[list[str], dict[str, str]]:
+    """Split links into crawlable websites (own sites + link-in-bio pages) and known socials."""
+    websites: list[str] = []
+    socials: dict[str, str] = {}
+    seen_hosts: set[str] = set()
+    for u in urls:
+        host = domain_of(u)
+        if not host:
+            continue
+        social = _matches(host, set(SOCIAL_LABELS))
+        if social:
+            socials.setdefault(SOCIAL_LABELS[social], u)
+            continue
+        if _matches(host, SKIP_DOMAINS):
+            continue
+        if host in seen_hosts:
+            continue
+        seen_hosts.add(host)
+        websites.append(u)
+    # Own domains before link-in-bio pages.
+    websites.sort(key=lambda u: _matches(domain_of(u), LINK_IN_BIO) is not None)
+    return websites, socials
+
+
+def rank_emails(emails: list[str], website_domains: list[str] | None = None) -> list[str]:
+    """Best outreach address first: business-looking, on the creator's own domain, not no-reply."""
+    own = {d.lower() for d in (website_domains or [])}
+
+    def score(e: str) -> int:
+        s = 0
+        domain = e.rsplit("@", 1)[-1]
+        if any(h in e for h in _BUSINESS_HINTS):
+            s += 3
+        if domain in own:
+            s += 2
+        if any(h in e for h in _LOW_VALUE_HINTS):
+            s -= 5
+        return s
+
+    return sorted(emails, key=score, reverse=True)

@@ -16,6 +16,10 @@ This is the Shorts-first MVP from the plan: phases 1-4 work end to end, and phas
 
 Until it's trained on real data, the numbers are a **risk ranking, not a forecast**. The UI says this everywhere.
 
+## Also in this repo
+
+**Lead finder** (`leadfinder/`): find YouTube creators in any niche and collect their publicly listed contact emails into a CSV. See [leadfinder/README.md](leadfinder/README.md).
+
 ## Run it
 
 Needs Node 20+, Python 3.10+, and `ffmpeg`/`ffprobe` on your PATH.

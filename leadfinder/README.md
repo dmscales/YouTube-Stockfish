@@ -59,7 +59,7 @@ Only emails on the creator's own domain or link-in-bio page are trusted. A link 
 ## Limits and costs
 
 - **YouTube:** 10,000 free units a day per Google Cloud project, set by YouTube; it resets at midnight Pacific. A search page costs 100 units and each channel checked about 3. That's roughly 1,500–2,500 channels screened a day. The tool adds no limits of its own. For more, ask Google for a quota increase in Cloud Console.
-- **Anthropic:** pay-as-you-go. One planning call per run, plus one call per batch of 10 channels that pass your filters. Uses `claude-opus-5-5`; set `LEADFINDER_MODEL` to change it. Server-side fallback is on, so if the model declines a request the API retries it on another model instead of failing.
+- **Anthropic:** pay-as-you-go. One planning call per run, plus one call per batch of 10 channels that pass your filters: roughly 5–15 cents per batch, so about $1–3 for 50 good leads. Uses `claude-opus-5-5`; set `LEADFINDER_MODEL` to change it. Server-side fallback is on, so if the model declines a request the API retries it on another model instead of failing.
 
 ## Putting it online
 

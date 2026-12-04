@@ -1,0 +1,420 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lead Finder</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23e5484d'/><path d='M12 10l10 6-10 6z' fill='white'/></svg>">
+<style>
+:root{
+  --bg:#f6f6f4;--panel:#fff;--text:#1c1c1a;--muted:#6b6b66;--line:#e4e4df;--soft:#f0f0ec;
+  --accent:#d93d42;--accent-ink:#fff;--ok:#1f8a4c;--ok-soft:#e5f4ea;--warn:#a86400;--warn-soft:#fbf0dc;
+  --focus:#2463eb;--shadow:0 1px 2px rgba(0,0,0,.04),0 2px 8px rgba(0,0,0,.04);
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#141413;--panel:#1d1d1b;--text:#ececea;--muted:#9a9a94;--line:#2e2e2b;--soft:#252523;
+  --accent:#f0585d;--ok:#4cc77f;--ok-soft:#173222;--warn:#e7a84a;--warn-soft:#33270f;--focus:#6b9cff;--shadow:none;
+}}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:inherit}
+button,input,select,textarea{font:inherit;color:inherit}
+.wrap{max-width:1180px;margin:0 auto;padding:0 16px}
+header{background:var(--panel);border-bottom:1px solid var(--line)}
+.top{display:flex;align-items:center;gap:16px;min-height:60px;flex-wrap:wrap;padding:8px 0}
+.brand{display:flex;align-items:center;gap:10px;font-weight:650;font-size:17px;margin-right:auto}
+.logo{width:28px;height:28px;border-radius:7px;background:var(--accent);display:grid;place-items:center}
+.logo:after{content:"";border-left:9px solid #fff;border-top:6px solid transparent;border-bottom:6px solid transparent;margin-left:2px}
+.quota{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+.meter{width:120px;height:6px;border-radius:3px;background:var(--soft);overflow:hidden}
+.meter i{display:block;height:100%;background:var(--ok);width:0;transition:width .4s}
+nav{display:flex;gap:4px;overflow-x:auto}
+nav button{border:0;background:none;padding:12px 14px;border-bottom:2px solid transparent;color:var(--muted);cursor:pointer;white-space:nowrap}
+nav button[aria-selected=true]{color:var(--text);border-color:var(--accent);font-weight:600}
+main{padding:24px 0 64px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px;box-shadow:var(--shadow);margin-bottom:20px}
+h2{font-size:18px;margin:0 0 4px}
+.sub{color:var(--muted);margin:0 0 16px;font-size:14px}
+label{display:block;font-size:13px;font-weight:600;margin-bottom:6px}
+.hint{font-weight:400;color:var(--muted)}
+input[type=text],input[type=number],input[type=password],select,textarea{
+  width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:8px;background:var(--panel);min-height:40px}
+textarea{resize:vertical}
+input:focus-visible,select:focus-visible,textarea:focus-visible,button:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.check{display:flex;align-items:center;gap:8px;font-weight:500;font-size:14px;margin:0;cursor:pointer}
+.check input{width:17px;height:17px;accent-color:var(--accent)}
+details{margin-top:14px}
+summary{cursor:pointer;color:var(--muted);font-size:14px}
+details .grid{margin-top:12px}
+.btn{border:1px solid var(--line);background:var(--panel);padding:9px 16px;border-radius:8px;cursor:pointer;font-weight:550;min-height:40px;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.btn:hover{background:var(--soft)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.primary:hover{filter:brightness(1.06)}
+.btn.small{padding:5px 10px;min-height:32px;font-size:13px}
+.btn:disabled{opacity:.5;cursor:default}
+.actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:18px}
+.estimate{color:var(--muted);font-size:13px}
+.status{display:flex;gap:18px;flex-wrap:wrap;align-items:baseline;margin-bottom:12px}
+.stat b{font-size:22px;font-variant-numeric:tabular-nums;display:block;line-height:1.2}
+.stat span{color:var(--muted);font-size:12px}
+.live{font-size:13px;color:var(--muted);flex-basis:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ok);margin-right:6px;animation:pulse 1.2s infinite}
+@keyframes pulse{50%{opacity:.3}}
+@media (prefers-reduced-motion:reduce){.dot{animation:none}.meter i{transition:none}}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.toolbar input[type=text]{max-width:260px}
+.tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%;min-width:860px;font-size:14px}
+th,td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--muted);font-weight:600;background:var(--soft);position:sticky;top:0;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+td.num{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+.ch a{font-weight:600;text-decoration:none}
+.ch a:hover{text-decoration:underline}
+.ch{min-width:170px}
+.ch small{display:block;color:var(--muted)}
+td.em{min-width:290px}
+.email{display:inline-flex;gap:8px;align-items:center;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;overflow-wrap:anywhere}
+.copy{flex-shrink:0;white-space:nowrap;border:1px solid var(--line);background:var(--panel);border-radius:6px;font-size:12px;padding:2px 7px;cursor:pointer;color:var(--muted)}
+.none{color:var(--muted);font-size:13px}
+.tag{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;background:var(--soft);color:var(--muted);white-space:nowrap;text-decoration:none}
+.links a{margin-right:4px;font-size:13px;color:var(--muted);white-space:nowrap}
+.empty{padding:36px 16px;text-align:center;color:var(--muted)}
+.msg{padding:10px 14px;border-radius:8px;margin-bottom:14px;font-size:14px}
+.msg.err{background:var(--warn-soft);color:var(--warn)}
+.msg.ok{background:var(--ok-soft);color:var(--ok)}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:9px 16px;border-radius:8px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.show{opacity:1}
+select.st{min-height:32px;padding:4px 8px;font-size:13px;width:auto}
+.hidden{display:none!important}
+code{background:var(--soft);padding:1px 5px;border-radius:4px;font-size:13px}
+@media (max-width:640px){.quota .meter{width:70px}.card{padding:16px}th,td{padding:8px}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="top">
+      <div class="brand"><span class="logo" aria-hidden="true"></span>Lead Finder</div>
+      <div class="quota" title="YouTube API units used today (resets midnight Pacific)">
+        <span id="quotaText">Quota</span><span class="meter"><i id="quotaBar"></i></span>
+      </div>
+    </div>
+    <nav role="tablist">
+      <button role="tab" data-tab="find" aria-selected="true">Find leads</button>
+      <button role="tab" data-tab="lists" aria-selected="false">My lists</button>
+      <button role="tab" data-tab="optouts" aria-selected="false">Opt-outs</button>
+      <button role="tab" data-tab="settings" aria-selected="false">Settings</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <div id="keyMsg" class="msg err hidden">Add your YouTube API key on the <a href="#" data-goto="settings">Settings</a> tab to start searching.</div>
+
+  <!-- FIND -->
+  <section id="tab-find">
+    <form class="card" id="searchForm" autocomplete="off">
+      <h2>Find creators in a niche</h2>
+      <p class="sub">Searches recent YouTube videos, keeps channels that fit your filters, and collects the contact email they publish.</p>
+      <label for="queries">Niche <span class="hint">· one search term per line. Synonyms find more people.</span></label>
+      <textarea id="queries" name="queries" rows="3" placeholder="real estate investing&#10;house flipping" required></textarea>
+      <div class="grid" style="margin-top:14px">
+        <div><label for="min_subs">Min subscribers</label><input type="number" id="min_subs" name="min_subs" min="0" placeholder="2000"></div>
+        <div><label for="max_subs">Max subscribers</label><input type="number" id="max_subs" name="max_subs" min="0" placeholder="200000"></div>
+        <div><label for="active_days">Uploaded within</label>
+          <select id="active_days" name="active_days"><option value="30">30 days</option><option value="60">60 days</option><option value="90" selected>90 days</option><option value="180">6 months</option><option value="365">1 year</option><option value="0">Any time</option></select></div>
+        <div><label for="max_channels">How many leads</label><input type="number" id="max_channels" name="max_channels" min="1" max="1000" value="50"></div>
+      </div>
+      <div class="row" style="margin-top:16px;gap:22px">
+        <label class="check"><input type="checkbox" name="require_email" checked> Only keep channels with an email</label>
+        <label class="check"><input type="checkbox" name="check_sites" checked> Check their websites for an email</label>
+      </div>
+      <details>
+        <summary>More options</summary>
+        <div class="grid">
+          <div><label for="country">Channel country <span class="hint">· e.g. US, CA</span></label><input type="text" id="country" name="country" placeholder="Any"></div>
+          <div><label for="language">Language</label><input type="text" id="language" name="language" placeholder="en"></div>
+          <div><label for="region">Search region</label><input type="text" id="region" name="region" placeholder="US"></div>
+          <div><label for="via">Search by</label><select id="via" name="via"><option value="videos">Recent videos (active, smaller)</option><option value="channels">Channels (bigger, established)</option></select></div>
+          <div><label for="pages">Search depth <span class="hint">· pages per term</span></label><input type="number" id="pages" name="pages" min="1" max="10" value="4"></div>
+          <div><label for="list">Save to list</label><select id="list" name="list"><option value="">New list (named after niche)</option></select></div>
+        </div>
+      </details>
+      <div class="actions">
+        <button class="btn primary" id="goBtn" type="submit">Find leads</button>
+        <button class="btn hidden" id="stopBtn" type="button">Stop</button>
+        <span class="estimate" id="estimate"></span>
+      </div>
+    </form>
+
+    <div class="card hidden" id="resultsCard">
+      <div id="jobMsg"></div>
+      <div class="status">
+        <div class="stat"><b id="sFound">0</b><span>leads found</span></div>
+        <div class="stat"><b id="sEmail">0</b><span>with email</span></div>
+        <div class="stat"><b id="sUnits">0</b><span>quota units</span></div>
+        <div class="stat"><b id="sTime">0s</b><span>elapsed</span></div>
+        <div class="row" style="margin-left:auto">
+          <button class="btn small" id="copyJob" type="button">Copy emails</button>
+          <a class="btn small" id="dlJob" href="#">Download CSV</a>
+        </div>
+        <div class="live" id="sLive"></div>
+      </div>
+      <div class="tablewrap"><table><thead><tr><th>Channel</th><th style="text-align:right">Subs</th><th>Email</th><th>Found in</th><th>Last upload</th><th>Links</th></tr></thead><tbody id="jobRows"></tbody></table></div>
+    </div>
+  </section>
+
+  <!-- LISTS -->
+  <section id="tab-lists" class="hidden">
+    <div class="card" id="listsCard">
+      <h2>My lists</h2>
+      <p class="sub">Every search is saved. Running the same list again only adds channels that aren't in it yet.</p>
+      <div class="tablewrap"><table><thead><tr><th>List</th><th style="text-align:right">Leads</th><th style="text-align:right">With email</th><th style="text-align:right">Contacted</th><th>Updated</th><th></th></tr></thead><tbody id="listRows"></tbody></table></div>
+    </div>
+    <div class="card hidden" id="listView">
+      <div class="row" style="margin-bottom:12px"><button class="btn small" id="backBtn" type="button">← All lists</button><h2 id="listTitle" style="margin:0"></h2></div>
+      <div class="toolbar">
+        <input type="text" id="filter" placeholder="Filter by name, email, site…" aria-label="Filter">
+        <select id="statusFilter" class="st" aria-label="Status filter"><option value="">All statuses</option></select>
+        <label class="check"><input type="checkbox" id="onlyEmail" checked> With email</label>
+        <span style="margin-left:auto" class="row">
+          <button class="btn small" id="copyList" type="button">Copy emails</button>
+          <a class="btn small" id="dlList" href="#">Download CSV</a>
+          <button class="btn small" id="delList" type="button">Delete</button>
+        </span>
+      </div>
+      <div class="tablewrap"><table><thead><tr><th>Channel</th><th style="text-align:right">Subs</th><th>Email</th><th>Found in</th><th>Last upload</th><th>Links</th><th>Status</th></tr></thead><tbody id="listLeads"></tbody></table></div>
+    </div>
+  </section>
+
+  <!-- OPT-OUTS -->
+  <section id="tab-optouts" class="hidden">
+    <div class="card">
+      <h2>Opt-outs</h2>
+      <p class="sub">Anyone listed here is never returned again. One per line: an email, or <code>@domain.com</code> to block a whole domain. Add people as soon as they ask to be removed.</p>
+      <textarea id="suppress" rows="12" placeholder="jane@example.com&#10;@bigagency.com"></textarea>
+      <div class="actions"><button class="btn primary" id="saveSuppress" type="button">Save</button></div>
+    </div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section id="tab-settings" class="hidden">
+    <div class="card">
+      <h2>YouTube API key</h2>
+      <p class="sub" id="keyState"></p>
+      <label for="key">New key</label>
+      <div class="row"><input type="password" id="key" placeholder="AIza…" style="flex:1;min-width:200px" autocomplete="off"><button class="btn primary" id="saveKey" type="button">Check &amp; save</button></div>
+      <p class="sub" style="margin-top:12px">Get one in Google Cloud Console: APIs &amp; Services → enable <b>YouTube Data API v3</b> → Credentials → Create API key. Restrict it to that API. You get 10,000 free units per day (about 2,000–3,000 channels screened).</p>
+    </div>
+    <div class="card">
+      <h2>Where emails come from</h2>
+      <p class="sub" style="margin:0">Channel description, then their 5 most recent video descriptions, then their own website or link-in-bio page (respecting robots.txt). YouTube's hidden “View email address” button is behind a CAPTCHA and isn't in the API, so it's not used: click it by hand for promising channels without an email. When emailing, include your name, business address and an easy way to opt out (CAN-SPAM, GDPR, CASL).</p>
+    </div>
+  </section>
+</main>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+const $ = s => document.querySelector(s);
+let state = {statuses: []}, jobRows = [], since = 0, poll = null, current = null;
+
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const safeUrl = u => /^https?:\/\//i.test(u || "") ? esc(u) : "#";
+const fmt = n => { n = +n; if (!n && n !== 0) return "?"; return n >= 1e6 ? (n/1e6).toFixed(n >= 1e7 ? 0 : 1) + "M" : n >= 1e3 ? (n/1e3).toFixed(n >= 1e4 ? 0 : 1) + "K" : String(n); };
+const host = u => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch { return u; } };
+
+function toast(t) { const el = $("#toast"); el.textContent = t; el.classList.add("show"); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove("show"), 1800); }
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, {headers: {"Content-Type": "application/json"}, ...opts, body: opts.body ? JSON.stringify(opts.body) : undefined});
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || `Request failed (${r.status})`);
+  return d;
+}
+
+async function copy(text, label) {
+  if (!text) return toast("No emails to copy");
+  try { await navigator.clipboard.writeText(text); }
+  catch { const t = document.createElement("textarea"); t.value = text; document.body.append(t); t.select(); document.execCommand("copy"); t.remove(); }
+  toast(label || "Copied");
+}
+
+function source(r) {
+  const s = r.email_source || "";
+  if (!s) return '<span class="none">—</span>';
+  const url = s.split(": ").slice(1).join(": ");
+  const kind = s.startsWith("website") ? "website" : s.startsWith("video") ? "video" : "description";
+  return url ? `<a class="tag" href="${safeUrl(url)}" target="_blank" rel="noopener noreferrer">${kind} ↗</a>` : `<span class="tag">${kind}</span>`;
+}
+
+function links(r) {
+  const out = (r.websites || "").split(" ").filter(Boolean).slice(0, 2)
+    .map(u => `<a href="${safeUrl(u)}" target="_blank" rel="noopener noreferrer">${esc(host(u))}</a>`);
+  (r.socials || "").split(" ").filter(Boolean).forEach(s => {
+    const i = s.indexOf(":"); out.push(`<a href="${safeUrl(s.slice(i + 1))}" target="_blank" rel="noopener noreferrer">${esc(s.slice(0, i))}</a>`);
+  });
+  return `<span class="links">${out.join(" ") || '<span class="none">—</span>'}</span>`;
+}
+
+function rowHtml(r, status) {
+  const email = r.best_email
+    ? `<span class="email">${esc(r.best_email)}<button class="copy" type="button" data-copy="${esc(r.best_email)}">copy</button></span>`
+      + (r.all_emails && r.all_emails.includes(";") ? `<br><span class="none">${esc(r.all_emails.split("; ").slice(1).join(", "))}</span>` : "")
+    : '<span class="none">no public email</span>';
+  const st = status === undefined ? "" : `<td><select class="st" data-id="${esc(r.channel_id)}" aria-label="Status">${
+    state.statuses.map(s => `<option${s === status ? " selected" : ""}>${esc(s)}</option>`).join("")}</select></td>`;
+  return `<tr><td class="ch"><a href="${safeUrl(r.channel_url)}" target="_blank" rel="noopener noreferrer">${esc(r.channel_title)}</a><small>${esc(r.handle)}${r.country ? " · " + esc(r.country) : ""}</small></td>
+    <td class="num">${r.subscribers ? fmt(r.subscribers) : "hidden"}</td><td class="em">${email}</td><td>${source(r)}</td>
+    <td class="num" style="text-align:left">${esc(r.last_upload)}</td><td>${links(r)}</td>${st}</tr>`;
+}
+
+document.addEventListener("click", e => {
+  const c = e.target.closest("[data-copy]"); if (c) copy(c.dataset.copy, "Email copied");
+  const g = e.target.closest("[data-goto]"); if (g) { e.preventDefault(); tab(g.dataset.goto); }
+  const o = e.target.closest("[data-open]"); if (o) openList(o.dataset.open);
+});
+
+// ----- tabs -----
+function tab(name) {
+  document.querySelectorAll("nav button").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === name));
+  document.querySelectorAll("main > section").forEach(s => s.classList.toggle("hidden", s.id !== "tab-" + name));
+  if (name === "lists") { refresh(); $("#listView").classList.add("hidden"); $("#listsCard").classList.remove("hidden"); }
+  if (name === "optouts") api("/api/suppress").then(d => $("#suppress").value = d.text);
+  history.replaceState(null, "", "#" + name);
+}
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => tab(b.dataset.tab));
+
+// ----- state -----
+function setQuota(used) {
+  const lim = state.quota_limit || 10000, pct = Math.min(100, used / lim * 100);
+  $("#quotaText").textContent = `${used.toLocaleString()} / ${lim.toLocaleString()} today`;
+  const bar = $("#quotaBar"); bar.style.width = pct + "%";
+  bar.style.background = pct > 90 ? "var(--accent)" : pct > 70 ? "var(--warn)" : "var(--ok)";
+}
+
+async function refresh() {
+  state = await api("/api/state");
+  setQuota(state.quota_used);
+  $("#keyMsg").classList.toggle("hidden", state.has_key);
+  $("#keyState").textContent = state.has_key ? "A key is saved and working. Paste a new one to replace it." : "No key yet. Paste one below.";
+  const sel = $("#list"), keep = sel.value;
+  sel.innerHTML = '<option value="">New list (named after niche)</option>' + state.lists.map(l => `<option value="${esc(l.name)}">Add to: ${esc(l.name)} (${l.count})</option>`).join("");
+  sel.value = keep;
+  $("#statusFilter").innerHTML = '<option value="">All statuses</option>' + state.statuses.map(s => `<option>${esc(s)}</option>`).join("");
+  $("#listRows").innerHTML = state.lists.length ? state.lists.map(l => `<tr>
+    <td class="ch"><a href="#" data-open="${esc(l.name)}" onclick="return false">${esc(l.name)}</a></td>
+    <td class="num">${l.count}</td><td class="num">${l.with_email}</td><td class="num">${l.contacted}</td><td>${esc(l.updated)}</td>
+    <td style="text-align:right"><button class="btn small" data-open="${esc(l.name)}">Open</button> <a class="btn small" href="/download/${encodeURIComponent(l.name)}.csv">CSV</a></td></tr>`).join("")
+    : '<tr><td colspan="6" class="empty">No lists yet. Run a search on the Find leads tab.</td></tr>';
+  if (state.job && !current) { since = 0; jobRows = []; showJob(state.job, true); }
+}
+
+// ----- search -----
+function estimate() {
+  const terms = $("#queries").value.split(/\n|,/).filter(s => s.trim()).length || 1;
+  const pages = +$("#pages").value || 4;
+  $("#estimate").textContent = `Uses up to ~${(terms * pages * 100 + +$("#max_channels").value * 2).toLocaleString()} quota units`;
+}
+["queries", "pages", "max_channels"].forEach(id => $("#" + id).addEventListener("input", estimate));
+
+$("#searchForm").onsubmit = async e => {
+  e.preventDefault();
+  const f = new FormData(e.target), p = Object.fromEntries(f);
+  p.require_email = f.has("require_email"); p.no_website = !f.has("check_sites");
+  try {
+    $("#goBtn").disabled = true;
+    jobRows = []; since = 0; $("#jobRows").innerHTML = "";
+    const d = await api("/api/search", {method: "POST", body: p});
+    current = d.job.list;
+    showJob(d.job);
+  } catch (err) { toast(err.message); $("#goBtn").disabled = false; }
+};
+
+$("#stopBtn").onclick = () => api("/api/stop", {method: "POST"}).then(() => toast("Stopping after the current channel…"));
+
+function showJob(j, initial) {
+  current = j.list;
+  $("#resultsCard").classList.remove("hidden");
+  if (initial) api(`/api/job?since=0`).then(d => d.job && updateJob(d.job));
+  else updateJob(j);
+  clearInterval(poll);
+  if (j.status === "running") poll = setInterval(async () => {
+    try { const d = await api(`/api/job?since=${since}`); setQuota(d.quota_used); if (d.job) updateJob(d.job); } catch {}
+  }, 1500);
+}
+
+function updateJob(j) {
+  if (j.rows.length) {
+    jobRows.push(...j.rows); since = jobRows.length;
+    $("#jobRows").insertAdjacentHTML("beforeend", j.rows.map(r => rowHtml(r)).join(""));
+  }
+  if (!jobRows.length) $("#jobRows").innerHTML = `<tr><td colspan="6" class="empty">${j.status === "running" ? "Searching… first results usually appear within a few seconds." : "No matching channels. Try wider subscriber limits, more search terms, or turn off “Only keep channels with an email”."}</td></tr>`;
+  else $("#jobRows .empty")?.closest("tr").remove();
+  $("#sFound").textContent = j.total; $("#sEmail").textContent = j.with_email;
+  $("#sUnits").textContent = j.units; $("#sTime").textContent = j.elapsed >= 60 ? `${Math.floor(j.elapsed/60)}m ${j.elapsed%60}s` : j.elapsed + "s";
+  const running = j.status === "running";
+  $("#sLive").innerHTML = running ? `<span class="dot"></span>${esc(j.log[0] || "Searching…")}` : "";
+  $("#dlJob").href = `/download/${encodeURIComponent(j.list)}.csv`;
+  $("#goBtn").disabled = running; $("#stopBtn").classList.toggle("hidden", !running);
+  const msg = $("#jobMsg");
+  if (j.error) msg.innerHTML = `<div class="msg err">${esc(j.error)}</div>`;
+  else if (!running) msg.innerHTML = `<div class="msg ok">${j.status === "stopped" ? "Stopped." : "Done."} ${j.total} new leads saved to the “${esc(j.list)}” list.</div>`;
+  else msg.innerHTML = "";
+  if (!running) { clearInterval(poll); refresh(); }
+}
+$("#copyJob").onclick = () => copy(jobRows.map(r => r.best_email).filter(Boolean).join("\n"), "Emails copied");
+
+// ----- lists -----
+let listData = null;
+async function openList(name) {
+  if ($("#tab-lists").classList.contains("hidden")) tab("lists");
+  listData = {name, ...(await api(`/api/lists/${encodeURIComponent(name)}`))};
+  $("#listsCard").classList.add("hidden"); $("#listView").classList.remove("hidden");
+  $("#listTitle").textContent = name; $("#filter").value = "";
+  renderList();
+}
+function visibleLeads() {
+  const q = $("#filter").value.toLowerCase(), sf = $("#statusFilter").value, only = $("#onlyEmail").checked;
+  return listData.rows.filter(r => (!only || r.best_email)
+    && (!sf || (listData.statuses[r.channel_id] || "new") === sf)
+    && (!q || [r.channel_title, r.handle, r.best_email, r.websites, r.niche_query, r.description_snippet].join(" ").toLowerCase().includes(q)));
+}
+function renderList() {
+  const rows = visibleLeads();
+  $("#listLeads").innerHTML = rows.length ? rows.map(r => rowHtml(r, listData.statuses[r.channel_id] || "new")).join("")
+    : '<tr><td colspan="7" class="empty">Nothing matches these filters.</td></tr>';
+  $("#dlList").href = `/download/${encodeURIComponent(listData.name)}.csv${$("#onlyEmail").checked ? "?email=1" : ""}`;
+}
+["filter", "statusFilter", "onlyEmail"].forEach(id => $("#" + id).addEventListener("input", () => listData && renderList()));
+$("#listLeads").addEventListener("change", async e => {
+  if (!e.target.matches("select.st")) return;
+  const id = e.target.dataset.id, status = e.target.value;
+  try { await api(`/api/lists/${encodeURIComponent(listData.name)}/status`, {method: "POST", body: {channel_id: id, status}}); listData.statuses[id] = status; toast("Saved"); }
+  catch (err) { toast(err.message); }
+});
+$("#copyList").onclick = () => copy(visibleLeads().map(r => r.best_email).filter(Boolean).join("\n"), "Emails copied");
+$("#backBtn").onclick = () => tab("lists");
+$("#delList").onclick = async () => {
+  if (!confirm(`Delete the list “${listData.name}”? This can't be undone.`)) return;
+  try { await api(`/api/lists/${encodeURIComponent(listData.name)}`, {method: "DELETE"}); toast("Deleted"); tab("lists"); } catch (err) { toast(err.message); }
+};
+
+// ----- opt-outs & settings -----
+$("#saveSuppress").onclick = () => api("/api/suppress", {method: "POST", body: {text: $("#suppress").value}}).then(() => toast("Opt-outs saved"), e => toast(e.message));
+$("#saveKey").onclick = async () => {
+  const b = $("#saveKey"); b.disabled = true; b.textContent = "Checking…";
+  try { await api("/api/key", {method: "POST", body: {key: $("#key").value}}); $("#key").value = ""; toast("Key saved"); refresh(); }
+  catch (err) { toast(err.message); }
+  b.disabled = false; b.textContent = "Check & save";
+};
+
+estimate();
+refresh().catch(e => toast(e.message));
+tab((location.hash.slice(1) && document.getElementById("tab-" + location.hash.slice(1))) ? location.hash.slice(1) : "find");
+</script>
+</body>
+</html>

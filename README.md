@@ -18,7 +18,7 @@ Until it's trained on real data, the numbers are a **risk ranking, not a forecas
 
 ## Also in this repo
 
-**Lead finder** (`leadfinder/`): find YouTube creators in any niche and collect their publicly listed contact emails into a CSV. See [leadfinder/README.md](leadfinder/README.md).
+**Lead finder** (`leadfinder/`): find YouTube creators in any niche and collect their publicly listed contact emails into a CSV. Run `python3 -m leadfinder.web` for the website. See [leadfinder/README.md](leadfinder/README.md).
 
 ## Run it
 

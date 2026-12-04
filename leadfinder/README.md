@@ -11,7 +11,44 @@ Finds YouTube creators in any niche and collects the contact emails they publish
    YOUTUBE_API_KEY=your-key
    ```
 
-## Use
+## Website (easiest)
+
+```bash
+python3 -m leadfinder.web
+```
+
+Open http://127.0.0.1:8000. It's one small Python file and one HTML page: no installs, no database, and it idles at a few MB of memory.
+
+- **Find leads:** type a niche, set subscriber range and activity, and watch results appear live. You can stop at any time and keep what's found.
+- **My lists:** every search is saved. Filter, copy all emails, download a CSV, and mark each lead new / contacted / replied / client / not interested.
+- **Opt-outs:** anyone listed here is never returned again.
+- **Settings:** paste or replace your API key; it's checked against Google before saving.
+- **Quota meter:** shows today's YouTube API usage, so you don't run out mid-search.
+
+### Putting it online
+
+Anyone who reaches the site can spend your API quota and read your lists, so **always set `LEADFINDER_PASSWORD`** when it's public. The browser will ask for it (any username).
+
+Any host that runs Python or Docker works. On Render, Railway or Fly.io, create a service from this repo using the `Dockerfile`, then set these environment variables:
+
+```
+YOUTUBE_API_KEY=your-key
+LEADFINDER_PASSWORD=a-long-password
+```
+
+Lists are saved to `/data`. Attach a persistent disk/volume there, or they're wiped on redeploy. A small always-on VPS works the same way:
+
+```bash
+docker build -t leadfinder .
+```
+
+```bash
+docker run -d -p 8000:8000 -v leadfinder-data:/data -e YOUTUBE_API_KEY=your-key -e LEADFINDER_PASSWORD=a-long-password leadfinder
+```
+
+Put it behind HTTPS (the hosts above do this for you) so the password isn't sent in the clear.
+
+## Command line
 
 ```bash
 python3 -m leadfinder "real estate investing" --min-subs 2000 --max-subs 200000 --require-email --region US --language en --max-channels 50 --out leads/real-estate.csv

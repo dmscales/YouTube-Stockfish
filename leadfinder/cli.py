@@ -149,7 +149,8 @@ class _Done(Exception):
     pass
 
 
-def run(args, yt: YouTube, crawler: SiteCrawler | None, log=print) -> int:
+def run(args, yt: YouTube, crawler: SiteCrawler | None, log=print, on_row=None, should_stop=None) -> int:
+    """on_row(row) is called for each lead written; should_stop() ends the run early (results kept)."""
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     done = _existing_ids(out)
@@ -174,6 +175,9 @@ def run(args, yt: YouTube, crawler: SiteCrawler | None, log=print) -> int:
                     if not batch:
                         continue
                     for ch in yt.channels(batch):
+                        if should_stop and should_stop():
+                            log("\nStopped by user.")
+                            raise _Done
                         done.add(ch["id"])
                         if not passes_filters(ch, args):
                             continue
@@ -187,6 +191,8 @@ def run(args, yt: YouTube, crawler: SiteCrawler | None, log=print) -> int:
                         f.flush()
                         written += 1
                         with_email += bool(row["best_email"])
+                        if on_row:
+                            on_row(row)
                         log(f"  + {row['channel_title'][:40]:40} subs={row['subscribers'] or '?':>9}  "
                             f"{row['best_email'] or '(no public email)'}")
                         if written >= args.max_channels:

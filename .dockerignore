@@ -1,0 +1,7 @@
+node_modules
+.next
+data
+leads
+samples
+.env*
+.git

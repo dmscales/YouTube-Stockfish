@@ -16,7 +16,7 @@ class ExtractTests(unittest.TestCase):
         text = """Business inquiries: Jane.Doe+yt@GymBrand.co
         or collabs [at] gymbrand [dot] com, also team(at)gymbrand(dot)io
         and hello at lifting dot co dot uk. Look at this dot com style sentence.
-        logo@2x.png you@example.com"""
+        logo@2x.png you@example.com 2113cfd1-d524-4284-ba60-55bb17803d01_2c1e@unq.gbl.spaces"""
         self.assertEqual(
             find_emails(text),
             ["jane.doe+yt@gymbrand.co", "collabs@gymbrand.com", "team@gymbrand.io", "hello@lifting.co.uk"],
@@ -31,7 +31,7 @@ class ExtractTests(unittest.TestCase):
 
     def test_links(self):
         urls = find_urls("Site: www.mysite.com. IG https://instagram.com/me https://linktr.ee/me "
-                         "gear https://amzn.to/x https://mysite.com/shop https://youtu.be/abc")
+                         "meet https://teams.microsoft.com/l/abc gear https://amzn.to/x https://mysite.com/shop https://youtu.be/abc")
         sites, socials = classify_links(urls)
         self.assertEqual(sites, ["https://www.mysite.com", "https://linktr.ee/me"])
         self.assertEqual(socials, {"instagram": "https://instagram.com/me"})

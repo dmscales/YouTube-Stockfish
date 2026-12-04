@@ -26,6 +26,9 @@ _JUNK_EMAIL_DOMAINS = {
     "example.com", "example.org", "domain.com", "email.com", "yourdomain.com", "yoursite.com",
     "sentry.io", "sentry-next.wixpress.com", "wixpress.com", "sentry.wixpress.com",
 }
+# Machine-generated addresses (Teams/Zoom meetings, calendar invites, marketplaces).
+_SYSTEM_EMAIL_DOMAINS = {"gbl.spaces", "teams.microsoft.com", "zoom.us", "calendar.google.com",
+                         "group.calendar.google.com", "marketplace.amazon.com", "reply.github.com"}
 _JUNK_EMAIL_LOCALS = {"you", "your", "name", "yourname", "email", "user", "username", "someone"}
 _FILE_TLDS = {"png", "jpg", "jpeg", "gif", "webp", "svg", "css", "js", "ico", "mp4", "avif"}
 
@@ -35,7 +38,7 @@ SKIP_DOMAINS = {
     "x.com", "facebook.com", "fb.me", "fb.com", "discord.gg", "discord.com", "twitch.tv", "patreon.com",
     "reddit.com", "pinterest.com", "snapchat.com", "threads.net", "spotify.com", "apple.com",
     "amazon.com", "amzn.to", "amzn.eu", "linkedin.com", "t.me", "whatsapp.com", "wa.me", "paypal.me",
-    "paypal.com", "ko-fi.com", "buymeacoffee.com", "gofundme.com", "skool.com", "onlyfans.com",
+    "paypal.com", "microsoft.com", "zoom.us", "calendly.com", "ko-fi.com", "buymeacoffee.com", "gofundme.com", "skool.com", "onlyfans.com",
 }
 SOCIAL_LABELS = {
     "instagram.com": "instagram", "tiktok.com": "tiktok", "twitter.com": "x", "x.com": "x",
@@ -72,6 +75,10 @@ def _valid_email(email: str) -> bool:
     if domain.rsplit(".", 1)[-1] in _FILE_TLDS:  # e.g. logo@2x.png
         return False
     if re.fullmatch(r"[0-9a-f]{24,}", local):  # tracking hashes
+        return False
+    if re.search(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}", local) or len(local) > 40:  # meeting/system IDs
+        return False
+    if any(domain == d or domain.endswith("." + d) for d in _SYSTEM_EMAIL_DOMAINS):
         return False
     return len(email) <= 254
 

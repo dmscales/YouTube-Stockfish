@@ -130,3 +130,22 @@ class YouTube:
         except YouTubeError:
             return []  # e.g. channel with no public uploads playlist
         return [it.get("snippet", {}) for it in data.get("items", [])]
+
+    def videos(self, ids: list[str]) -> list[dict]:
+        """Stats + duration for up to 50 videos per call (1 unit)."""
+        out = []
+        for i in range(0, len(ids), 50):
+            data = self._get("videos", {"part": "snippet,statistics,contentDetails",
+                                        "id": ",".join(ids[i : i + 50]), "maxResults": 50}, LIST_COST)
+            out.extend(data.get("items", []))
+        return out
+
+
+def parse_duration(iso: str) -> int:
+    """ISO 8601 'PT1H2M3S' -> seconds."""
+    import re
+    m = re.fullmatch(r"P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?", iso or "")
+    if not m:
+        return 0
+    d, h, mi, s = (int(x or 0) for x in m.groups())
+    return d * 86400 + h * 3600 + mi * 60 + s

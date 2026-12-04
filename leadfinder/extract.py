@@ -26,9 +26,25 @@ _JUNK_EMAIL_DOMAINS = {
     "example.com", "example.org", "domain.com", "email.com", "yourdomain.com", "yoursite.com",
     "sentry.io", "sentry-next.wixpress.com", "wixpress.com", "sentry.wixpress.com",
 }
-# Machine-generated addresses (Teams/Zoom meetings, calendar invites, marketplaces).
-_SYSTEM_EMAIL_DOMAINS = {"gbl.spaces", "teams.microsoft.com", "zoom.us", "calendar.google.com",
-                         "group.calendar.google.com", "marketplace.amazon.com", "reply.github.com"}
+# Addresses that belong to a platform or a machine, never to the creator: meeting IDs, and the
+# support inboxes of the course/community/store/hosting services creators link to.
+_SYSTEM_EMAIL_DOMAINS = {
+    "gbl.spaces", "teams.microsoft.com", "microsoft.com", "zoom.us", "calendar.google.com", "google.com",
+    "reply.github.com", "github.com", "amazon.com", "amazonaws.com", "amazon.co.uk", "skool.com", "kajabi.com",
+    "teachable.com", "thinkific.com", "gumroad.com", "stan.store", "linktr.ee", "beacons.ai", "shopify.com",
+    "squarespace.com", "wix.com", "wordpress.com", "wordpress.org", "godaddy.com", "mailchimp.com",
+    "convertkit.com", "kit.com", "hubspot.com", "calendly.com", "apple.com", "stripe.com", "paypal.com",
+    "cloudflare.com", "clickfunnels.com", "gohighlevel.com", "leadconnectorhq.com", "msgsndr.com",
+    "systeme.io", "podia.com", "circle.so", "patreon.com", "youtube.com", "tiktok.com", "instagram.com",
+    "facebook.com", "meta.com", "fb.com", "x.com", "twitter.com", "discord.com", "spotify.com", "webflow.com",
+    "carrd.co", "typeform.com", "jotform.com", "zendesk.com", "intercom.io", "substack.com", "ghost.io",
+    "samcart.com", "thrivecart.com", "kartra.com", "linkedin.com", "pinterest.com", "reddit.com",
+}
+FREEMAIL = {"gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "live.com", "yahoo.com", "icloud.com",
+            "me.com", "protonmail.com", "proton.me", "aol.com", "gmx.com", "zoho.com", "mail.com", "pm.me"}
+# Redirectors: follow them, then judge the page they land on.
+SHORTENERS = {"bit.ly", "tinyurl.com", "geni.us", "rebrand.ly", "t.co", "ow.ly", "buff.ly", "lnkd.in",
+              "shorturl.at", "cutt.ly", "rb.gy", "tiny.cc", "is.gd", "s.id", "bitly.com", "linkin.bio"}
 _JUNK_EMAIL_LOCALS = {"you", "your", "name", "yourname", "email", "user", "username", "someone"}
 _FILE_TLDS = {"png", "jpg", "jpeg", "gif", "webp", "svg", "css", "js", "ico", "mp4", "avif"}
 
@@ -83,15 +99,24 @@ def _valid_email(email: str) -> bool:
     return len(email) <= 254
 
 
+_ESCAPE_RE = re.compile(r"\\u([0-9a-fA-F]{4})|\\x([0-9a-fA-F]{2})")
+
+
+def _unescape_js(text: str) -> str:
+    """Page source often has JSON-escaped text: "\u003ehelp@site.com" must read ">help@site.com"."""
+    return _ESCAPE_RE.sub(lambda m: chr(int(m.group(1) or m.group(2), 16)), text)
+
+
 def find_emails(text: str) -> list[str]:
     """Emails in plain text, including common obfuscations. Order kept, deduped (case-insensitive)."""
     if not text:
         return []
-    text = htmllib.unescape(text)
+    text = htmllib.unescape(_unescape_js(text))
     found: list[str] = []
     seen: set[str] = set()
     for candidate in EMAIL_RE.findall(text) + EMAIL_RE.findall(deobfuscate(text)):
         email = candidate.strip(".").lower()
+        email = re.sub(r"^(?:u00[0-9a-f]{2})+", "", email)  # escape whose backslash was already stripped
         if email not in seen and _valid_email(email):
             seen.add(email)
             found.append(email)
@@ -131,6 +156,23 @@ def domain_of(url: str) -> str:
     return host.lower().removeprefix("www.").removeprefix("m.")
 
 
+_SECOND_LEVEL = {"co", "com", "org", "net", "ac", "gov", "edu"}
+
+
+def registrable_domain(host_or_url: str) -> str:
+    """shop.solohouseflipper.com -> solohouseflipper.com; foo.co.uk -> foo.co.uk (good-enough heuristic)."""
+    host = domain_of(host_or_url) if "/" in host_or_url else host_or_url.lower().removeprefix("www.")
+    parts = host.split(".")
+    if len(parts) >= 3 and parts[-2] in _SECOND_LEVEL and len(parts[-1]) == 2:
+        return ".".join(parts[-3:])
+    return ".".join(parts[-2:])
+
+
+def is_platform_email(email: str) -> bool:
+    domain = email.rsplit("@", 1)[-1].lower()
+    return any(domain == d or domain.endswith("." + d) for d in _SYSTEM_EMAIL_DOMAINS)
+
+
 def _matches(host: str, domains: set[str]) -> str | None:
     for d in domains:
         if host == d or host.endswith("." + d):
@@ -153,9 +195,11 @@ def classify_links(urls: list[str]) -> tuple[list[str], dict[str, str]]:
             continue
         if _matches(host, SKIP_DOMAINS):
             continue
-        if host in seen_hosts:
-            continue
-        seen_hosts.add(host)
+        site = host if _matches(host, LINK_IN_BIO | SHORTENERS) else registrable_domain(host)
+        key = u if _matches(host, SHORTENERS) else site
+        if key in seen_hosts:
+            continue  # several links to the same site: crawl it once
+        seen_hosts.add(key)
         websites.append(u)
     # Own domains before link-in-bio pages.
     websites.sort(key=lambda u: _matches(domain_of(u), LINK_IN_BIO) is not None)
@@ -178,3 +222,36 @@ def rank_emails(emails: list[str], website_domains: list[str] | None = None) -> 
         return s
 
     return sorted(emails, key=score, reverse=True)
+
+
+_OFFER_DOMAINS = {
+    "skool.com": "paid community (Skool)", "circle.so": "community (Circle)", "kajabi.com": "online course",
+    "teachable.com": "online course", "thinkific.com": "online course", "podia.com": "digital products",
+    "gumroad.com": "digital products", "stan.store": "digital products", "calendly.com": "booked calls",
+    "patreon.com": "Patreon", "shopify.com": "merch/store", "myshopify.com": "merch/store",
+    "substack.com": "newsletter", "beehiiv.com": "newsletter", "convertkit.com": "newsletter",
+    "amzn.to": "Amazon affiliate", "amazon.com": "Amazon affiliate", "geni.us": "affiliate links",
+}
+_OFFER_WORDS = [
+    (r"\b(course|masterclass|academy|bootcamp|program)\b", "course/program"),
+    (r"\b(coaching|mentorship|1[- ]on[- ]1|one[- ]on[- ]one|work with me|book a call|strategy call)\b", "coaching/calls"),
+    (r"\b(community|mastermind|membership|skool|discord)\b", "community"),
+    (r"\b(newsletter|subscribe to my email)\b", "newsletter"),
+    (r"\b(merch|store|shop)\b", "merch/store"),
+    (r"\b(agency|done[- ]for[- ]you|our services|consultation|free quote)\b", "services/agency"),
+    (r"\b(sponsored by|this video is sponsored|use code|promo code|#ad\b|affiliate)", "sponsors/affiliates"),
+]
+
+
+def detect_offers(urls: list[str], texts: list[str]) -> list[str]:
+    """Rough read on how the channel makes money, from the links and words it uses."""
+    found: list[str] = []
+    for u in urls:
+        d = _matches(domain_of(u), set(_OFFER_DOMAINS))
+        if d and _OFFER_DOMAINS[d] not in found:
+            found.append(_OFFER_DOMAINS[d])
+    blob = " ".join(texts).lower()
+    for pattern, label in _OFFER_WORDS:
+        if label not in found and re.search(pattern, blob):
+            found.append(label)
+    return found

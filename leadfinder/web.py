@@ -414,19 +414,62 @@ class Handler(BaseHTTPRequestHandler):
         self._route("DELETE")
 
 
-def main() -> None:
+def lan_addresses() -> list[str]:
+    """This computer's address(es) on the local network, e.g. 192.168.1.23."""
+    import socket
+    found: list[str] = []
+    try:  # the address the OS would use to reach the internet (no packet is sent)
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("10.255.255.255", 1))
+            found.append(s.getsockname()[0])
+    except OSError:
+        pass
+    try:
+        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+            found.append(info[4][0])
+    except OSError:
+        pass
+    return [ip for ip in dict.fromkeys(found) if not ip.startswith("127.")]
+
+
+def main(argv: list[str] | None = None) -> None:
+    import argparse
+    import secrets
+    ap = argparse.ArgumentParser(prog="python -m leadfinder.web", description="Run the Lead Finder website.")
+    ap.add_argument("--share", action="store_true",
+                    help="Let other devices on your Wi-Fi (e.g. your Mac or phone) open the site, with a password")
+    ap.add_argument("--port", type=int, help="Port to use (default 8000)")
+    opts = ap.parse_args(argv)
+
     _load_env_file(ENV_FILE)
     _load_env_file(ROOT / ".env")
-    host = os.environ.get("HOST") or ("0.0.0.0" if os.environ.get("PORT") else "127.0.0.1")
-    port = int(os.environ.get("PORT", "8000"))
+    port = opts.port or int(os.environ.get("PORT", "8000"))
+    if opts.share:
+        host = "0.0.0.0"
+        if not os.environ.get("LEADFINDER_PASSWORD"):
+            # Generated once and remembered in .env.local, so it stays the same every time you share.
+            save_env_value("LEADFINDER_PASSWORD", secrets.token_urlsafe(8))
+    else:
+        host = os.environ.get("HOST") or ("0.0.0.0" if os.environ.get("PORT") else "127.0.0.1")
     if host not in ("127.0.0.1", "localhost") and not os.environ.get("LEADFINDER_PASSWORD"):
         print("WARNING: the site is reachable from other machines with no password. "
               "Set LEADFINDER_PASSWORD so strangers can't use your API quota or read your lists.")
     DATA.mkdir(parents=True, exist_ok=True)
-    srv = ThreadingHTTPServer((host, port), Handler)
+    try:
+        srv = ThreadingHTTPServer((host, port), Handler)
+    except OSError:
+        raise SystemExit(f"Port {port} is already in use. Close the other Lead Finder window, or add --port 8001.")
     ok, why = ai_mod.available()
-    print(f"Lead finder running on http://{'127.0.0.1' if host == '0.0.0.0' else host}:{port}  (Ctrl+C to stop)")
+    print(f"Lead finder running on http://127.0.0.1:{port}  (Ctrl+C to stop)")
     print("AI matching: on" if ok else f"AI matching: off. {why}")
+    if opts.share:
+        ips = lan_addresses()
+        print()
+        print("Open it from your Mac, phone or another computer on the same Wi-Fi:")
+        for ip in ips or ["<this computer's IP address>"]:
+            print(f"    http://{ip}:{port}")
+        print(f"    Username: anything      Password: {os.environ['LEADFINDER_PASSWORD']}")
+        print("If Windows asks whether to allow Python on networks, tick Private networks and click Allow.")
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

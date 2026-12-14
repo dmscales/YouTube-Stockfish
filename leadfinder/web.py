@@ -250,9 +250,10 @@ def ai_state() -> dict:
 class Handler(BaseHTTPRequestHandler):
     server_version = "LeadFinder/2.0"
 
-    def log_message(self, fmt, *a):  # quiet: skip the 1.5s progress polls
-        if "/api/job" not in (self.path or ""):
-            super().log_message(fmt, *a)
+    def log_message(self, fmt, *a):
+        # Never write to the console while serving a request: on Windows, clicking inside the
+        # PowerShell window pauses console output, which would freeze every page load.
+        pass
 
     def _authed(self) -> bool:
         pw = os.environ.get("LEADFINDER_PASSWORD", "")
@@ -429,7 +430,16 @@ def lan_addresses() -> list[str]:
             found.append(info[4][0])
     except OSError:
         pass
-    return [ip for ip in dict.fromkeys(found) if not ip.startswith("127.")]
+    def rank(ip: str) -> int:  # home Wi-Fi addresses first; VPN/virtual adapters last
+        if ip.startswith("192.168."):
+            return 0
+        if ip.startswith("10."):
+            return 1
+        if re.match(r"172\.(1[6-9]|2\d|3[01])\.", ip):
+            return 2
+        return 3
+    ips = [ip for ip in dict.fromkeys(found) if not ip.startswith(("127.", "169.254."))]
+    return sorted(ips, key=rank)
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -469,7 +479,16 @@ def main(argv: list[str] | None = None) -> None:
         for ip in ips or ["<this computer's IP address>"]:
             print(f"    http://{ip}:{port}")
         print(f"    Username: anything      Password: {os.environ['LEADFINDER_PASSWORD']}")
-        print("If Windows asks whether to allow Python on networks, tick Private networks and click Allow.")
+        if len(ips) > 1:
+            print("    (Several addresses: try the first one, then the others.)")
+        if os.name == "nt":
+            print()
+            print("If the other device just keeps loading, Windows Firewall is blocking it. Fix it once:")
+            print("  1. Settings > Network & internet > Wi-Fi > your network > set it to Private.")
+            print("  2. Open PowerShell as administrator and run:")
+            print(f'     New-NetFirewallRule -DisplayName "Lead Finder" -Direction Inbound -Protocol TCP '
+                  f'-LocalPort {port} -Action Allow -Profile Private')
+            print("Don't click inside this window while using the site (it pauses it; press Esc if you did).")
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

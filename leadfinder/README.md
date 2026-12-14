@@ -61,20 +61,6 @@ Only emails on the creator's own domain or link-in-bio page are trusted. A link 
 - **YouTube:** 10,000 free units a day per Google Cloud project, set by YouTube; it resets at midnight Pacific. A search page costs 100 units and each channel checked about 3. That's roughly 1,500–2,500 channels screened a day. The tool adds no limits of its own. For more, ask Google for a quota increase in Cloud Console.
 - **Anthropic:** pay-as-you-go. One planning call per run, plus one call per batch of 10 channels that pass your filters: roughly 5–15 cents per batch, so about $1–3 for 50 good leads. Uses `claude-opus-5-5`; set `LEADFINDER_MODEL` to change it. Server-side fallback is on, so if the model declines a request the API retries it on another model instead of failing.
 
-## Opening it from your Mac, phone or another computer
-
-Keep it running on one computer and open it from any other device on the same Wi-Fi:
-
-```bash
-python -m leadfinder.web --share
-```
-
-It prints the address to type on the other device (like `http://192.168.1.23:8000`) and a password. Any username works. The password is created the first time and saved in `.env.local`, so it stays the same. Your lists and keys live on the computer running the site, so every device sees the same data.
-
-- On Windows, the first time, allow Python through the firewall for **Private networks**.
-- The computer running it must stay on and awake, with the terminal window open.
-- This works on your home network only. To reach it from anywhere, put it online (below).
-
 ## Putting it online
 
 Anyone who reaches the site can spend your quota and read your lists, so **always set `LEADFINDER_PASSWORD`** when it's public. The browser asks for it (any username).

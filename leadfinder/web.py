@@ -250,10 +250,9 @@ def ai_state() -> dict:
 class Handler(BaseHTTPRequestHandler):
     server_version = "LeadFinder/2.0"
 
-    def log_message(self, fmt, *a):
-        # Never write to the console while serving a request: on Windows, clicking inside the
-        # PowerShell window pauses console output, which would freeze every page load.
-        pass
+    def log_message(self, fmt, *a):  # quiet: skip the 1.5s progress polls
+        if "/api/job" not in (self.path or ""):
+            super().log_message(fmt, *a)
 
     def _authed(self) -> bool:
         pw = os.environ.get("LEADFINDER_PASSWORD", "")
@@ -415,80 +414,19 @@ class Handler(BaseHTTPRequestHandler):
         self._route("DELETE")
 
 
-def lan_addresses() -> list[str]:
-    """This computer's address(es) on the local network, e.g. 192.168.1.23."""
-    import socket
-    found: list[str] = []
-    try:  # the address the OS would use to reach the internet (no packet is sent)
-        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
-            s.connect(("10.255.255.255", 1))
-            found.append(s.getsockname()[0])
-    except OSError:
-        pass
-    try:
-        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
-            found.append(info[4][0])
-    except OSError:
-        pass
-    def rank(ip: str) -> int:  # home Wi-Fi addresses first; VPN/virtual adapters last
-        if ip.startswith("192.168."):
-            return 0
-        if ip.startswith("10."):
-            return 1
-        if re.match(r"172\.(1[6-9]|2\d|3[01])\.", ip):
-            return 2
-        return 3
-    ips = [ip for ip in dict.fromkeys(found) if not ip.startswith(("127.", "169.254."))]
-    return sorted(ips, key=rank)
-
-
-def main(argv: list[str] | None = None) -> None:
-    import argparse
-    import secrets
-    ap = argparse.ArgumentParser(prog="python -m leadfinder.web", description="Run the Lead Finder website.")
-    ap.add_argument("--share", action="store_true",
-                    help="Let other devices on your Wi-Fi (e.g. your Mac or phone) open the site, with a password")
-    ap.add_argument("--port", type=int, help="Port to use (default 8000)")
-    opts = ap.parse_args(argv)
-
+def main() -> None:
     _load_env_file(ENV_FILE)
     _load_env_file(ROOT / ".env")
-    port = opts.port or int(os.environ.get("PORT", "8000"))
-    if opts.share:
-        host = "0.0.0.0"
-        if not os.environ.get("LEADFINDER_PASSWORD"):
-            # Generated once and remembered in .env.local, so it stays the same every time you share.
-            save_env_value("LEADFINDER_PASSWORD", secrets.token_urlsafe(8))
-    else:
-        host = os.environ.get("HOST") or ("0.0.0.0" if os.environ.get("PORT") else "127.0.0.1")
+    host = os.environ.get("HOST") or ("0.0.0.0" if os.environ.get("PORT") else "127.0.0.1")
+    port = int(os.environ.get("PORT", "8000"))
     if host not in ("127.0.0.1", "localhost") and not os.environ.get("LEADFINDER_PASSWORD"):
         print("WARNING: the site is reachable from other machines with no password. "
               "Set LEADFINDER_PASSWORD so strangers can't use your API quota or read your lists.")
     DATA.mkdir(parents=True, exist_ok=True)
-    try:
-        srv = ThreadingHTTPServer((host, port), Handler)
-    except OSError:
-        raise SystemExit(f"Port {port} is already in use. Close the other Lead Finder window, or add --port 8001.")
+    srv = ThreadingHTTPServer((host, port), Handler)
     ok, why = ai_mod.available()
-    print(f"Lead finder running on http://127.0.0.1:{port}  (Ctrl+C to stop)")
+    print(f"Lead finder running on http://{'127.0.0.1' if host == '0.0.0.0' else host}:{port}  (Ctrl+C to stop)")
     print("AI matching: on" if ok else f"AI matching: off. {why}")
-    if opts.share:
-        ips = lan_addresses()
-        print()
-        print("Open it from your Mac, phone or another computer on the same Wi-Fi:")
-        for ip in ips or ["<this computer's IP address>"]:
-            print(f"    http://{ip}:{port}")
-        print(f"    Username: anything      Password: {os.environ['LEADFINDER_PASSWORD']}")
-        if len(ips) > 1:
-            print("    (Several addresses: try the first one, then the others.)")
-        if os.name == "nt":
-            print()
-            print("If the other device just keeps loading, Windows Firewall is blocking it. Fix it once:")
-            print("  1. Settings > Network & internet > Wi-Fi > your network > set it to Private.")
-            print("  2. Open PowerShell as administrator and run:")
-            print(f'     New-NetFirewallRule -DisplayName "Lead Finder" -Direction Inbound -Protocol TCP '
-                  f'-LocalPort {port} -Action Allow -Profile Private')
-            print("Don't click inside this window while using the site (it pauses it; press Esc if you did).")
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
